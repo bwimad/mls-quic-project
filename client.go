@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/hex"
 	"fmt"
 	"github.com/cisco/go-mls"
 	syntax "github.com/cisco/go-tls-syntax"
@@ -90,6 +91,24 @@ func ConnectMLSQUICClient(clientID *Identity, address string, rootCA *tls.Certif
 			return fmt.Errorf("failed to initialize new state: %v", err)
 		}
 		elapsed := time.Since(start)
+
+		testMessage, err := hex.DecodeString("1112131415")
+
+		log.Println("Sending test message to server...", testMessage)
+
+		ct, err := newState.Protect(testMessage)
+		fmt.Printf("Type is %T", ct)
+
+		//sending encrypted message to server
+		ctBytes, err := syntax.Marshal(ct)
+
+		if err != nil {
+			return fmt.Errorf("failed to marshal ciphertext: %v", err)
+		}
+		//log.Printf("Sending KeyPackage bytes (length %d): %x", len(kpBytes), kpBytes)
+		if err := writeBytesToStream(stream, ctBytes); err != nil {
+			return fmt.Errorf("failed to send ciphertext: %v", err)
+		}
 
 		//log.Printf("Client joined group successfully. State: %v\n", newState)
 		//time.Sleep(500 * time.Millisecond)
