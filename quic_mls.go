@@ -2,10 +2,9 @@ package main
 
 import (
 	"crypto/tls"
+	"github.com/cisco/go-mls"
 	"log"
 	"net"
-
-	"github.com/cisco/go-mls"
 )
 
 func main() {
@@ -13,6 +12,7 @@ func main() {
 	scheme := mls.P256_AES128GCM_SHA256_P256.Scheme()
 	initSecret1 := []byte("initSecret1")
 	initSecret2 := []byte("initSecret2")
+	//initSecret3 := []byte("initSecret3")
 
 	sigPriv1, err := scheme.Derive(initSecret1)
 	if err != nil {
@@ -24,8 +24,14 @@ func main() {
 		log.Fatalf("Failed to derive signature key: %v", err)
 	}
 
+	//sigPriv3, err := scheme.Derive(initSecret3)
+	//if err != nil {
+	//	log.Fatalf("Failed to derive signature key: %v", err)
+	//}
+
 	cred1 := mls.NewBasicCredential([]byte{0x01, 0x02, 0x03, 0x04}, scheme, sigPriv1.PublicKey)
 	cred2 := mls.NewBasicCredential([]byte{0x05, 0x06, 0x07, 0x08}, scheme, sigPriv2.PublicKey)
+	//cred3 := mls.NewBasicCredential([]byte{0x05, 0x06, 0x07, 0x08}, scheme, sigPriv3.PublicKey)
 
 	kp1, err := mls.NewKeyPackageWithSecret(mls.P256_AES128GCM_SHA256_P256, initSecret1, cred1, sigPriv1)
 	if err != nil {
@@ -36,6 +42,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to create key package: %v", err)
 	}
+
+	//kp3, err := mls.NewKeyPackageWithSecret(mls.P256_AES128GCM_SHA256_P256, initSecret3, cred3, sigPriv3)
+	//if err != nil {
+	//	log.Fatalf("Failed to create key package: %v", err)
+	//}
 
 	serverCrt := InitializeClient(
 		[]byte{0x01, 0x02, 0x03, 0x04},
@@ -49,6 +60,12 @@ func main() {
 		sigPriv2,
 		*kp2,
 	)
+	//clientCrt2 := InitializeClient(
+	//	[]byte{0x05, 0x06, 0x07, 0x08},
+	//	initSecret3,
+	//	sigPriv3,
+	//	*kp3,
+	//)
 	address := "localhost:4242"
 
 	// Load server TLS certificate
@@ -67,8 +84,16 @@ func main() {
 	if err == nil {
 		defer listener.Close()
 	}
+	listener2, err := net.Listen("udp", address)
+	if err == nil {
+		defer listener2.Close()
+	}
 
-	if err := ConnectMLSQUICClient(clientCrt, address, &cert); err != nil {
+	if err := ConnectMLSQUICClient2(clientCrt, address, &cert); err != nil {
 		log.Fatalf("Client error: %v", err)
 	}
+
+	//if err := ConnectMLSQUICClient2(clientCrt2, address, &cert); err != nil {
+	//	log.Fatalf("Client error: %v", err)
+	//}
 }
