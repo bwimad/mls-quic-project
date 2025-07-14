@@ -1,0 +1,16 @@
+This project includes third-party code licensed under separate open source licenses:
+
+---
+
+Component: quic-go
+License: MIT
+Source: https://github.com/quic-go/quic-go
+
+---
+
+Component: go-mls
+License: BSD 2-Clause License
+Source: https://github.com/cisco/go-mls
+
+Copyright (c) [year], Cisco Systems, Inc.
+All rights reserved.
