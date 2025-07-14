@@ -148,6 +148,9 @@ func ConnectMLSQUICClient(clientID *Identity, address string, rootCA *tls.Certif
 
 		//log.Printf("Client joined group successfully. State: %v\n", newState)
 		//time.Sleep(500 * time.Millisecond)
+		var trig bool = false
+
+		//for i := 0; i < 100; i++ {
 		//Update Req for current state
 		log.Println("Sending UpdateReq to Alice...")
 		//start2 := time.Now()
@@ -181,10 +184,9 @@ func ConnectMLSQUICClient(clientID *Identity, address string, rootCA *tls.Certif
 
 		//elapsed2 := time.Since(start2)
 
-		//log.Printf("Client Group updated successfully. State: %v\n", newState)
-		var trig bool = false
+		log.Printf("Bob's new commit structure: %v\n", newcommit)
 
-		log.Println("Sending new Update message to server...")
+		log.Printf("Bob new Update message to Alice... %v\n", update)
 		newUpdateBytes, err := syntax.Marshal(*update)
 		//log.Printf("Created Commit bytes Server : %x", commit)
 		if err != nil {
@@ -194,7 +196,7 @@ func ConnectMLSQUICClient(clientID *Identity, address string, rootCA *tls.Certif
 		if err := writeBytesToStream(stream, newUpdateBytes); err != nil {
 			return fmt.Errorf("failed to write update message: %v", err)
 		}
-		log.Printf("New Update bytes %x streamed...", newUpdateBytes)
+		//log.Printf("New Update bytes %x streamed...", newUpdateBytes)
 
 		log.Println("Client new commit message to server...")
 		newCommitBytes, err := syntax.Marshal(*newcommit)
@@ -210,9 +212,9 @@ func ConnectMLSQUICClient(clientID *Identity, address string, rootCA *tls.Certif
 			return fmt.Errorf("failed to write update message: %v", err)
 		}
 
-		log.Printf("New Commit bytes %x streamed...", newCommitBytes)
+		//log.Printf("New Commit bytes %x streamed...", newCommitBytes)
 
-		log.Printf("New epoch key bytes %x ...", newState.Keys.ExporterSecret)
+		//log.Printf("New epoch key bytes %x ...", newState.Keys.ExporterSecret)
 
 		aliceMsg, err := readBytesFromStream(stream)
 		//log.Printf("Bob Commit bytes (length %d): %x", len(newCommitBytes), newCommitBytes)
@@ -235,7 +237,7 @@ func ConnectMLSQUICClient(clientID *Identity, address string, rootCA *tls.Certif
 		} else {
 			return fmt.Errorf("Admin rejected the commit message")
 		}
-
+		//}
 		//fmt.Printf("Client Elapsed time InitHS: %v\n", elapsed)
 		//fmt.Printf("Client Elapsed time PCSUpdate: %v\n", elapsed2)
 		///////////////////////////////////////handle new commit from alice
@@ -314,6 +316,7 @@ func ConnectMLSQUICClient(clientID *Identity, address string, rootCA *tls.Certif
 
 		//log.Printf("Sending KeyPackage bytes (length %d): %x", len(kpBytes), kpBytes)
 		if err := writeBytesToStream(stream, newCtBytes); err != nil {
+			log.Println("There is an error")
 			return fmt.Errorf("failed to send ciphertext: %v", err)
 		} else {
 			trig = true
@@ -336,6 +339,39 @@ func ConnectMLSQUICClient(clientID *Identity, address string, rootCA *tls.Certif
 		//	fmt.Printf("Index: %d, State: %+v\n", index, state)
 		//}
 
+		///////////////////read commits and update arrays from alice
+		///***Atm the read/write functions cannot handle the length of the long messages
+
+		//log.Println("Reading Update slice from alice...")
+		//updateBytesArr, err := readBytesFromStreamLong(stream)
+		//if err != nil {
+		//	log.Printf("Client error: failed to read Welcome message: %v", err)
+		//	return fmt.Errorf("failed to read Welcome message: %v", err)
+		//}
+		////log.Printf("Received Welcome bytes (length %d): %x", len(welcomeBytes), welcomeBytes)
+		//var updateArr NewUpdates
+		//if _, err := syntax.Unmarshal(updateBytesArr, &updateArr); err != nil {
+		//	//log.Printf("Received %v", updateBytesArr)
+		//	return fmt.Errorf("failed to unmarshal Welcome message: %v", err)
+		//
+		//}
+		//
+		//log.Println("Reading commit slice from alice...")
+		//
+		//commitBytesArr, err := readBytesFromStream(stream)
+		//if err != nil {
+		//	log.Printf("Client error: failed to read commit message: %v", err)
+		//	return fmt.Errorf("failed to read commit message: %v", err)
+		//}
+		////log.Printf("Received Commit bytes (length %d): %x", len(commitBytes), commitBytes)
+		//
+		//var commitArr NewCommits
+		////log.Printf("Created Commit bytes Client : %x", commit)
+		//if _, err := syntax.Unmarshal(commitBytesArr, &commitArr); err != nil {
+		//	return fmt.Errorf("failed to unmarshal commit message: %v", err)
+		//}
+
+		///////////////////////////////////
 		index := 1 // pointer to traverse the admin state
 		if index < len(stateList) {
 			state := stateList[index]
@@ -346,8 +382,11 @@ func ConnectMLSQUICClient(clientID *Identity, address string, rootCA *tls.Certif
 		}
 
 		if trig {
-			time.Sleep(500 * time.Millisecond)
+			time.Sleep(5000 * time.Millisecond)
 			log.Println("Received STOP signal from server. Exiting loop.")
+			//fmt.Printf("Commits Bob: %v\n", commitArr)
+			//log.Printf("Created Commit bytes Bob : %x", commitBytesArr)
+			//fmt.Printf("Updates Bob: %v\n", updateArr)
 			break
 		}
 	}

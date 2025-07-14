@@ -2,9 +2,20 @@ package main
 
 import (
 	"crypto/tls"
+	"encoding/hex"
+	"fmt"
 	"github.com/cisco/go-mls"
 	"log"
 	"net"
+)
+
+var (
+	groupID   = []byte{0x01, 0x02, 0x03, 0x04}
+	userID    = []byte{0x04, 0x05, 0x06, 0x07}
+	suite     = mls.P256_AES128GCM_SHA256_P256.Scheme()
+	groupSize = 5
+
+	testMessage, _ = hex.DecodeString("1112131415")
 )
 
 func main() {
@@ -60,12 +71,7 @@ func main() {
 		sigPriv2,
 		*kp2,
 	)
-	//clientCrt2 := InitializeClient(
-	//	[]byte{0x05, 0x06, 0x07, 0x08},
-	//	initSecret3,
-	//	sigPriv3,
-	//	*kp3,
-	//)
+
 	address := "localhost:4242"
 
 	// Load server TLS certificate
@@ -82,16 +88,21 @@ func main() {
 
 	listener, err := net.Listen("udp", address)
 	if err == nil {
+		fmt.Println("Error connecting:", err)
 		defer listener.Close()
 	}
-	listener2, err := net.Listen("udp", address)
-	if err == nil {
-		defer listener2.Close()
-	}
 
-	if err := ConnectMLSQUICClient2(clientCrt, address, &cert); err != nil {
+	//listener2, err := net.Listen("udp", address)
+	//if err == nil {
+	//	defer listener2.Close()
+	//}
+
+	if err := ConnectMLSQUICClient(clientCrt, address, &cert); err != nil {
 		log.Fatalf("Client error: %v", err)
 	}
+
+	//fmt.Println("Listening on protocol:", listener.Addr().Network()) // Prints "udp"
+	//fmt.Println("Listening on address:", listener.Addr().String())   // Prints "4242"
 
 	//if err := ConnectMLSQUICClient2(clientCrt2, address, &cert); err != nil {
 	//	log.Fatalf("Client error: %v", err)

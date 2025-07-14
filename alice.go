@@ -11,6 +11,7 @@ import (
 	quic "github.com/quic-go/quic-go"
 	"github.com/quic-go/quic-go/http3"
 	"log"
+	"math/rand"
 )
 
 // MLSQuicConfig contains the configuration for MLS QUIC.
@@ -20,14 +21,26 @@ type MLSQuicConfig struct {
 	TLSConfig    *tls.Config
 }
 
+// AST maintains the admin state
+type AST struct {
+	NewCommit *mls.MLSPlaintext
+	NewUpdate *mls.MLSPlaintext
+}
+
 // NewMLSQuicConfig creates a new MLSQuicConfig.
 func NewMLSQuicConfig(stateMgr *mls.State, tlsCert tls.Certificate) *MLSQuicConfig {
+	var randomBytes []byte = make([]byte, 32)
+	_, err := rand.Read(randomBytes)
+	if err != nil {
+		log.Fatalf("Error: %v", err)
+	}
 	return &MLSQuicConfig{
 		StateManager: stateMgr,
 		QuicConfig:   &quic.Config{},
 		TLSConfig: &tls.Config{
-			Certificates: []tls.Certificate{tlsCert},
-			NextProtos:   []string{"h3-29", http3.NextProtoH3},
+			Certificates:     []tls.Certificate{tlsCert},
+			NextProtos:       []string{"h3-29", http3.NextProtoH3},
+			SessionTicketKey: [32]byte(randomBytes),
 		},
 	}
 }
@@ -73,7 +86,7 @@ func handleSession(sess quic.Connection, state *mls.State) error {
 	for {
 		stream, err := sess.AcceptStream(ctx)
 		if err != nil {
-			return fmt.Errorf("failed to accept stream: %v", err)
+			return fmt.Errorf("Alice failed to accept stream: %v", err)
 		}
 		defer stream.Close()
 
@@ -135,10 +148,6 @@ func handleSession(sess quic.Connection, state *mls.State) error {
 			return fmt.Errorf("failed to unmarshal ciphertext: %v", err)
 		}
 
-		//sdAAD, err := hex.DecodeString("fghsbdhsbdysgy73723672")
-		//senderDataNonce := make([]byte, newState.CipherSuite.Constants().NonceSize)
-
-		//sdAAD := senderDataAAD(ct.GroupID, ct.Epoch, ContentType(ct.ContentType), ct.SenderDataNonce)
 		sdAead, _ := state.CipherSuite.NewAEAD(state.Keys.ExporterSecret)
 		pt, err := sdAead.Open(nil, encryptedMsg.Nonce, encryptedMsg.Ctxt, encryptedMsg.AAD)
 		keyList := KeyList{exporterKey: state.Keys.ExporterSecret}
@@ -147,7 +156,7 @@ func handleSession(sess quic.Connection, state *mls.State) error {
 		log.Println("Decrypted ciphertext is ...", pt)
 		//Update Req from client
 		log.Println("Reading UpdateReq from client...")
-
+		//for i := 0; i < 100; i++ {
 		newUpateBytes, err := readBytesFromStream(stream)
 		//log.Printf("Server UpdateReq bytes (length %d): %x", len(newUpateBytes), newUpateBytes)
 		if err != nil {
@@ -189,6 +198,17 @@ func handleSession(sess quic.Connection, state *mls.State) error {
 
 		state = updatedState
 
+		// Initialize the AST structure
+
+		commitArr := NewCommits{}
+		updateArr := NewUpdates{}
+		commitArr.CommitNew = append(commitArr.CommitNew, &newCommit)
+		updateArr.UpdateNew = append(updateArr.UpdateNew, &newUpdate)
+
+		fmt.Println(commitArr)
+		//newUpdateList := NewUpdates{updateNew: newUpdate}
+		fmt.Println(updateArr)
+
 		stateList = append(stateList, *state)
 		//log.Printf("New epoch key bytes %x ...", state.Keys.ExporterSecret)
 
@@ -215,7 +235,7 @@ func handleSession(sess quic.Connection, state *mls.State) error {
 		//log.Printf("New Commit bytes %x streamed...", newCommitBytes)
 
 		//Reading a new ciphertext from Bob
-
+		//}
 		newEncryptedBytes, err := readBytesFromStream(stream)
 		if err != nil {
 			return fmt.Errorf("failed to read ciphertext: %v", err)
@@ -234,22 +254,156 @@ func handleSession(sess quic.Connection, state *mls.State) error {
 
 		log.Println("Decrypted ciphertext is ...", newPt)
 
-		fmt.Println(sliceHasBooleans(stateList))
-
-		// file to save the data
-		filename := "states.bin"
-
-		// Save the slice of State to a file
-		if err := saveToFile(filename, stateList); err != nil {
-			fmt.Printf("Error saving to file: %v\n", err)
-			return fmt.Errorf("Error saving file: %v", err)
-		}
-		fmt.Printf("States successfully saved to %s\n", filename)
+		///////////////////////////////Commit Test 100x
+		//start2 := time.Now()
+		//for i := 0; i < 100; i++ {
+		//	//Update Req for current state
+		//	log.Println("Sending UpdateReq to Alice...")
+		//
+		//	oldCred := keyPackage.Credential
+		//	newPriv, _ := oldCred.Scheme().Generate()
+		//	newCred := mls.NewBasicCredential(oldCred.Identity(), oldCred.Scheme(), newPriv.PublicKey)
+		//	scheme := mls.P256_AES128GCM_SHA256_P256.Scheme()
+		//	newSecret := randomBytes(32)
+		//	newInitKey, err := scheme.Derive(newSecret)
+		//	scheme.Derive(newSecret)
+		//	newKP, err := mls.NewKeyPackageWithInitKey(mls.P256_AES128GCM_SHA256_P256, mls.HPKEPublicKey(newInitKey.PublicKey), newCred, newPriv)
+		//	update, err := state.Update(newSecret, &newPriv, *newKP)
+		//	state.Handle(update)
+		//	//if _, err := newState.Handle(&update); err != nil {
+		//	//	return fmt.Errorf("failed to handle update message: %v", err)
+		//	//}
+		//
+		//	//log.Println("Sending new Update message to Alice...")
+		//	//newUpdateBytes, err := syntax.Marshal(*update)
+		//	////log.Printf("Created update bytes Bob : %x", newUpdateBytes)
+		//	if err != nil {
+		//		return fmt.Errorf("failed to marshal update message: %v", err)
+		//	}
+		//	//if err := writeBytesToStream(stream, newUpdateBytes); err != nil {
+		//	//	return fmt.Errorf("failed to write update message: %v", err)
+		//	//}
+		//	//log.Printf("New Update bytes %x streamed...", newUpdateBytes)
+		//
+		//	commitSecret := randomBytes(32)
+		//	newcommit, _, nextSt, err := state.Commit(commitSecret)
+		//
+		//	state = nextSt
+		//
+		//	//log.Printf("Client Group updated successfully. State: %v\n", newState)
+		//
+		//	//log.Println("Sending new Update message to client...")
+		//	//newUpdateBytes, err := syntax.Marshal(*update)
+		//	//log.Printf("Created Commit bytes Server : %x", commit)
+		//	//if err != nil {
+		//	//	return fmt.Errorf("failed to marshal update message: %v", err)
+		//	//}
+		//
+		//	//if err := writeBytesToStream(stream, newUpdateBytes); err != nil {
+		//	//	return fmt.Errorf("failed to write update message: %v", err)
+		//	//}
+		//	//log.Printf("New Update bytes %x streamed...", newUpdateBytes)
+		//
+		//	//log.Println("Server new commit message to server...")
+		//	//newCommitBytes, err := syntax.Marshal(*newcommit)
+		//	////log.Printf("Created Commit bytes Server : %x", commit)
+		//	//if err != nil {
+		//	//	return fmt.Errorf("failed to marshal update message: %v", err)
+		//	//}
+		//	/*else {
+		//		log.Printf("Commit bytes %x streamed...", commitBytes)
+		//	}*/
+		//
+		//	//if err := writeBytesToStream(stream, newCommitBytes); err != nil {
+		//	//	return fmt.Errorf("failed to write update message: %v", err)
+		//	//}
+		//
+		//	//log.Printf("New Commit bytes %x streamed...", newCommitBytes)
+		//
+		//	//log.Printf("New epoch key bytes %x ...", state.Keys.ExporterSecret)
+		//
+		//	//aliceMsg, err := readBytesFromStream(stream)
+		//	////log.Printf("Bob Commit bytes (length %d): %x", len(newCommitBytes), newCommitBytes)
+		//	//if err != nil {
+		//	//	log.Printf("Server error: failed to read commit message: %v", err)
+		//	//	return fmt.Errorf("failed to read commit approval: %v", err)
+		//	//}
+		//	//
+		//	//var AliceOK CommitOK
+		//	//
+		//	//if _, err := syntax.Unmarshal(aliceMsg, &AliceOK); err != nil {
+		//	//	return fmt.Errorf("failed to unmarshal update message: %v", err)
+		//	//}
+		//	//
+		//	//isTrue := AliceOK.Value == 1
+		//	//
+		//	//if isTrue {
+		//	//	stateList = append(stateList, *nextSt)
+		//	//	newState = nextSt
+		//	//} else {
+		//	//	return fmt.Errorf("Admin rejected the commit message")
+		//	//}
+		//
+		//	commitArr.CommitNew = append(commitArr.CommitNew, newcommit)
+		//	updateArr.UpdateNew = append(updateArr.UpdateNew, update)
+		//	//newUpdateList.updateNew = append(newUpdateList.updateNew, update)
+		//
+		//	stateList = append(stateList, *state)
+		//}
+		//
 		//elapsed2 := time.Since(start2)
-		//log.Printf("Received NewCommit bytes (length %d): %x", len(newUpateBytes), newUpateBytes)
-		//log.Println("Server Reading NewCommit from client...")
+		//
+		//log.Println("Time elapsed for Alice's commits: ", elapsed2)
+		//
+		//// Marshal and send updates+commits to Bob
+		//log.Println("Sending new Update message to client...")
+		//newUpdateBytes2, err := syntax.Marshal(updateArr)
+		////log.Printf("Created Commit bytes Server : %x", commit)
+		//if err != nil {
+		//	return fmt.Errorf("failed to marshal update message: %v", err)
+		//}
+		//
+		//fmt.Printf("Size of Marshalled Updates: %d bytes\n", len(newUpdateBytes2))
+		////if err := writeBytesToStream(stream, newUpdateBytes2); err != nil {
+		////	return fmt.Errorf("failed to write update message: %v", err)
+		////}
+		////log.Printf("New Update bytes %x streamed...", newUpdateBytes2)
+		//
+		//log.Println("Alice new commit message to Bob...")
+		//newCommitBytes2, err := syntax.Marshal(commitArr)
+		////log.Printf("Created Commit bytes Server : %x", commit)
+		//if err != nil {
+		//	return fmt.Errorf("failed to marshal update message: %v", err)
+		//}
+		//fmt.Printf("Size of Marshalled Commits: %d bytes\n", len(newCommitBytes2))
+		///*else {
+		//	log.Printf("Commit bytes %x streamed...", commitBytes)
+		//}*/
+		//
+		////if err := writeBytesToStream(stream, newCommitBytes2); err != nil {
+		////	return fmt.Errorf("failed to write update message: %v", err)
+		////}
+		//
+		////log.Printf("New Commit bytes %x streamed...", newCommitBytes2)
+		//
+		//var commitUpdt2 NewUpdates
+		////log.Printf("Created Commit bytes Client : %x", commit)
+		//if _, err := syntax.Unmarshal(newUpdateBytes2, &commitUpdt2); err != nil {
+		//	return fmt.Errorf("failed to unmarshal commit message: %v", err)
+		//}
+		//
+		//fmt.Printf("Unmarshalled Update Alice: %v\n", commitUpdt2)
+		//
+		//var commitArr2 NewCommits
+		////log.Printf("Created Commit bytes Client : %x", commit)
+		//if _, err := syntax.Unmarshal(newCommitBytes2, &commitArr2); err != nil {
+		//	return fmt.Errorf("failed to unmarshal commit message: %v", err)
+		//}
+		//
+		//fmt.Printf("Unmarshalled Commit Alice: %v\n", commitArr2)
 
-		//fmt.Printf("Elapsed time PCSUpdate: %v\n", elapsed2+elapsed3)
+		/////////////////////////////////////////////////////////////commit test 100x end***************
+
 	}
 	return nil
 }
